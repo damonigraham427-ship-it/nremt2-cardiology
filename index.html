@@ -43,6 +43,11 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 <p><span id="count">Loading...</span> entries</p>
 <p id="progress">Answered: 0 of 153</p>
   <button id="reset-test" type="button" class="check-btn">Reset test</button>
+<div id="reset-dialog" hidden style="border:1px solid #111;border-radius:8px;padding:16px;margin:16px 0">
+<p>Reset this test? All your saved answers for this subject will be cleared.</p>
+<button id="reset-confirm" type="button" class="check-btn">Reset test</button>
+<button id="reset-cancel" type="button" class="check-btn">Cancel</button>
+</div>
 </header>
 <main id="entries"><p id="status">Loading questions from questions.md...</p></main>
 <section id="formats-section">
@@ -107,7 +112,7 @@ var scrollTimer=null;
 window.addEventListener("scroll",function(){scrollTouched=true;if(scrollTimer)return;scrollTimer=setTimeout(function(){scrollTimer=null;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();},150);},{passive:true});
 window.addEventListener("pagehide",function(){scrollTouched=true;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();});
 
-  document.getElementById("reset-test").addEventListener("click",function(){if(!confirm("Reset this test? All your saved answers for this subject will be cleared."))return;state={questions:{},scrollY:0};try{localStorage.setItem(STATE_KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}setTimeout(function(){location.reload();},1200);});
+  document.getElementById("reset-test").addEventListener("click",function(){document.getElementById("reset-dialog").hidden=false;});document.getElementById("reset-cancel").addEventListener("click",function(){document.getElementById("reset-dialog").hidden=true;});document.getElementById("reset-confirm").addEventListener("click",function(){state={questions:{},scrollY:0};try{localStorage.setItem(STATE_KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}setTimeout(function(){location.reload();},1200);});
   fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
 var questions=parseQuestions(text);
 document.getElementById("count").textContent=questions.length;
