@@ -42,6 +42,7 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 </nav>
 <p><span id="count">Loading...</span> entries</p>
 <p id="progress">Answered: 0 of 153</p>
+  <button id="reset-test" type="button" class="check-btn">Reset test</button>
 </header>
 <main id="entries"><p id="status">Loading questions from questions.md...</p></main>
 <section id="formats-section">
@@ -105,12 +106,14 @@ return questions;
 var scrollTimer=null;
 window.addEventListener("scroll",function(){scrollTouched=true;if(scrollTimer)return;scrollTimer=setTimeout(function(){scrollTimer=null;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();},150);},{passive:true});
 window.addEventListener("pagehide",function(){scrollTouched=true;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();});
-fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
+
+  document.getElementById("reset-test").addEventListener("click",function(){if(!confirm("Reset this test? All your saved answers for this subject will be cleared."))return;state={questions:{},scrollY:0};try{localStorage.setItem(STATE_KEY,JSON.stringify(({questions:{},scrollY:0}));}catch(e){}setTimeout(function(){location.reload();},1200);});
+  fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
 var questions=parseQuestions(text);
 document.getElementById("count").textContent=questions.length;
 var main=document.getElementById("entries");
 main.innerHTML="";
-questions.forEach(function(q){
+questions.filter(function(q){var s=state.questions[q.num];return !(s&&s.judged);}).forEach(function(q){
 var letters=answerLetters(q.answer);
 var multi=letters.length>1;
 var qs=getQState(q.num);
