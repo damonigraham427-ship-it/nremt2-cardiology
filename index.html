@@ -16,9 +16,20 @@ a{color:#0b5cad}
 .entry li{margin:4px 0}
 .label{font-weight:700}
 #count{font-weight:700}
+#progress{font-weight:700}
 #status{color:#555}
 details{margin-top:8px}
 details summary{cursor:pointer;color:#0b5cad;font-weight:700}
+.choice{display:block;width:100%;text-align:left;font:inherit;line-height:1.5;color:#111;background:#fff;border:1px solid #999;border-radius:6px;padding:10px 12px;margin:6px 0;cursor:pointer}
+.choice:hover:not(:disabled){border-color:#0b5cad}
+.choice:disabled{cursor:default}
+.choice.selected{background:#dbeafe;border-color:#2563eb}
+.choice.correct{background:#d9f2dd;border-color:#1e7e34;color:#14532d}
+.choice.wrong{background:#fbd5d5;border-color:#b91c1c;color:#7f1d1d}
+.choice.missed{outline:3px solid #1e7e34;outline-offset:1px}
+.check-btn{font:inherit;font-weight:700;color:#fff;background:#0b5cad;border:1px solid #0b5cad;border-radius:6px;padding:8px 14px;margin-top:8px;cursor:pointer}
+.check-btn:disabled{background:#9db8d2;border-color:#9db8d2;cursor:default}
+.point{font-weight:600}
 </style>
 </head>
 <body>
@@ -30,9 +41,17 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 <a href="https://study.pocketprep.com/quiz/3I0xwp7YIP">Pocket Prep review page</a>
 </nav>
 <p><span id="count">Loading...</span> entries</p>
+<p id="progress">Answered: 0 of 153</p>
 </header>
 <main id="entries"><p id="status">Loading questions from questions.md...</p></main>
 <script>
+var STATE_KEY="nremt2-state-v1";
+function loadState(){try{var s=JSON.parse(localStorage.getItem(STATE_KEY)||"null");if(s&&typeof s==="object"){if(!s.questions||typeof s.questions!=="object")s.questions={};if(typeof s.scrollY!=="number")s.scrollY=0;return s;}}catch(e){}return{questions:{},scrollY:0};}
+var state=loadState();
+function saveState(){try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}catch(e){}}
+function getQState(num){if(!state.questions[num])state.questions[num]={picked:[],judged:false,correct:false};return state.questions[num];}
+function answerLetters(answer){var m=(answer||"").match(/Answer:\s*([A-E](?:\s*,\s*[A-E])*)/);if(!m)return[];return m[1].split(",").map(function(x){return x.trim();});}
+function updateProgress(total){var answered=0;Object.keys(state.questions).forEach(function(k){if(state.questions[k].judged)answered++;});var el=document.getElementById("progress");if(el)el.textContent="Answered: "+answered+" of "+total;}
 function parseQuestions(text){
 var questions=[];
 var blocks=text.split(/\r?\n\s*\r?\n/);
@@ -57,35 +76,89 @@ questions.push(q);
 });
 return questions;
 }
+var scrollTimer=null;
+window.addEventListener("scroll",function(){if(scrollTimer)return;scrollTimer=setTimeout(function(){scrollTimer=null;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();},150);},{passive:true});
+window.addEventListener("pagehide",function(){state.scrollY=window.scrollY||window.pageYOffset||0;saveState();});
 fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
 var questions=parseQuestions(text);
 document.getElementById("count").textContent=questions.length;
 var main=document.getElementById("entries");
 main.innerHTML="";
 questions.forEach(function(q){
+var letters=answerLetters(q.answer);
+var multi=letters.length>1;
+var qs=getQState(q.num);
 var a=document.createElement("article");
 a.className="entry";
+a.dataset.num=q.num;
 var p=document.createElement("p");
 var strong=document.createElement("strong");
 strong.textContent="Q"+q.num+". "+q.stem;
 p.appendChild(strong);
 a.appendChild(p);
-var ul=document.createElement("ul");
-q.choices.forEach(function(c){var li=document.createElement("li");li.textContent=c;ul.appendChild(li);});
-a.appendChild(ul);
-var details=document.createElement("details");
-var summary=document.createElement("summary");
-summary.textContent="Answer";
-details.appendChild(summary);
-var ap=document.createElement("p");
-ap.textContent=q.answer;
-details.appendChild(ap);
-var pp=document.createElement("p");
-pp.textContent=q.point;
-details.appendChild(pp);
-a.appendChild(details);
+var choiceButtons=[];
+q.choices.forEach(function(c){
+var letter=c.charAt(0);
+var btn=document.createElement("button");
+btn.type="button";
+btn.className="choice";
+btn.textContent=c;
+btn.dataset.letter=letter;
+btn.addEventListener("click",function(){
+if(qs.judged)return;
+if(multi){
+var i=qs.picked.indexOf(letter);
+if(i>=0)qs.picked.splice(i,1);else qs.picked.push(letter);
+saveState();paint();
+}else{
+qs.picked=[letter];
+qs.judged=true;
+qs.correct=letters.indexOf(letter)>=0;
+saveState();paint();updateProgress(questions.length);
+}
+});
+choiceButtons.push(btn);
+a.appendChild(btn);
+});
+var checkBtn=null;
+if(multi){
+checkBtn=document.createElement("button");
+checkBtn.type="button";
+checkBtn.className="check-btn";
+checkBtn.textContent="Check answer";
+checkBtn.addEventListener("click",function(){
+if(qs.judged||!qs.picked.length)return;
+qs.judged=true;
+var pickedSorted=qs.picked.slice().sort();
+var correctSorted=letters.slice().sort();
+qs.correct=pickedSorted.length===correctSorted.length&&pickedSorted.every(function(v,i){return v===correctSorted[i];});
+saveState();paint();updateProgress(questions.length);
+});
+a.appendChild(checkBtn);
+}
+var pointP=document.createElement("p");
+pointP.className="point";
+pointP.textContent=q.point;
+a.appendChild(pointP);
+function paint(){
+choiceButtons.forEach(function(btn){
+var letter=btn.dataset.letter;
+var isPicked=qs.picked.indexOf(letter)>=0;
+var isCorrect=letters.indexOf(letter)>=0;
+btn.classList.toggle("selected",isPicked&&!qs.judged);
+btn.classList.toggle("correct",qs.judged&&isPicked&&isCorrect);
+btn.classList.toggle("wrong",qs.judged&&isPicked&&!isCorrect);
+btn.classList.toggle("missed",qs.judged&&!isPicked&&isCorrect);
+btn.disabled=qs.judged;
+});
+pointP.hidden=!qs.judged;
+if(checkBtn)checkBtn.disabled=qs.judged||!qs.picked.length;
+}
+paint();
 main.appendChild(a);
 });
+updateProgress(questions.length);
+if(state.scrollY>0){window.scrollTo(0,state.scrollY);requestAnimationFrame(function(){window.scrollTo(0,state.scrollY);});}
 }).catch(function(err){var s=document.getElementById("status");if(s)s.textContent="Could not load questions: "+err.message;});
 </script>
 </body>
