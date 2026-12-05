@@ -11,11 +11,14 @@ h1{font-size:1.8rem;line-height:1.25;margin:0 0 12px}
 nav a{margin-right:16px}
 a{color:#0b5cad}
 .entry{border:1px solid #ddd;border-radius:8px;padding:16px;margin:0 0 16px}
-.entry h2{font-size:1.15rem;margin:0 0 8px}
 .entry p{margin:8px 0}
+.entry ul{margin:8px 0;padding-left:24px}
+.entry li{margin:4px 0}
 .label{font-weight:700}
 #count{font-weight:700}
 #status{color:#555}
+details{margin-top:8px}
+details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 </style>
 </head>
 <body>
@@ -28,36 +31,62 @@ a{color:#0b5cad}
 </nav>
 <p><span id="count">Loading...</span> entries</p>
 </header>
-<main id="entries"><p id="status">Loading entries from data.md...</p></main>
+<main id="entries"><p id="status">Loading questions from questions.md...</p></main>
 <script>
-function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-function parseLine(line){
-var m=line.match(/^(\d+)\s*(?:\.\s*|\|\s*Scenario:\s*)(.*)$/);
-if(!m) return null;
-var num=m[1];
-var rest=m[2].trim();
-var parts=rest.split(/\s*(?:\u2014|\|)\s*(?=Tests:|Correct:|Point:)/);
-var fields={Scenario:parts[0]||"",Tests:"",Correct:"",Point:""};
-for(var i=1;i<parts.length;i++){
-var p=parts[i];
-var c=p.match(/^(Tests|Correct|Point):\s*(.*)$/);
-if(c) fields[c[1]]=c[2].trim();
+function parseQuestions(text){
+var questions=[];
+var blocks=text.split(/\r?\n\s*\r?\n/);
+blocks.forEach(function(block){
+var lines=block.split(/\r?\n/).map(function(l){return l.trim();}).filter(function(l){return l.length>0;});
+if(!lines.length)return;
+var m=lines[0].match(/^Q(\d+)\.\s+(.*)$/);
+if(!m)return;
+var q={num:m[1],stem:m[2],choices:[],answer:"",point:""};
+var current="stem";
+lines.slice(1).forEach(function(line){
+var cm=line.match(/^([A-E])\.\s+(.*)$/);
+if(cm){q.choices.push(cm[1]+". "+cm[2]);current="choice";}
+else if(line.indexOf("Answer:")===0){q.answer=line;current="answer";}
+else if(line.indexOf("Point:")===0){q.point=line;current="point";}
+else if(current==="choice"&&q.choices.length){q.choices[q.choices.length-1]+=" "+line;}
+else if(current==="point"){q.point+=" "+line;}
+else if(current==="answer"){q.answer+=" "+line;}
+else{q.stem+=" "+line;}
+});
+questions.push(q);
+});
+return questions;
 }
-return {num:num,Scenario:fields.Scenario,Tests:fields.Tests,Correct:fields.Correct,Point:fields.Point};
-}
-fetch("data.md").then(function(r){if(!r.ok) throw new Error("Could not load data.md ("+r.status+")");return r.text();}).then(function(text){
-var entries=[];
-text.split(/\r?\n/).forEach(function(line){var e=parseLine(line.trim());if(e) entries.push(e);});
-document.getElementById("count").textContent=entries.length;
+fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
+var questions=parseQuestions(text);
+document.getElementById("count").textContent=questions.length;
 var main=document.getElementById("entries");
 main.innerHTML="";
-entries.forEach(function(e){
+questions.forEach(function(q){
 var a=document.createElement("article");
 a.className="entry";
-a.innerHTML="<h2>"+esc(e.num)+"</h2>"+"<p><span class=\"label\">Scenario:</span> "+esc(e.Scenario)+"</p>"+"<p><span class=\"label\">Tests:</span> "+esc(e.Tests)+"</p>"+"<p><span class=\"label\">Correct:</span> "+esc(e.Correct)+"</p>"+"<p><span class=\"label\">Point:</span> "+esc(e.Point)+"</p>";
+var p=document.createElement("p");
+var strong=document.createElement("strong");
+strong.textContent="Q"+q.num+". "+q.stem;
+p.appendChild(strong);
+a.appendChild(p);
+var ul=document.createElement("ul");
+q.choices.forEach(function(c){var li=document.createElement("li");li.textContent=c;ul.appendChild(li);});
+a.appendChild(ul);
+var details=document.createElement("details");
+var summary=document.createElement("summary");
+summary.textContent="Answer";
+details.appendChild(summary);
+var ap=document.createElement("p");
+ap.textContent=q.answer;
+details.appendChild(ap);
+var pp=document.createElement("p");
+pp.textContent=q.point;
+details.appendChild(pp);
+a.appendChild(details);
 main.appendChild(a);
 });
-}).catch(function(err){document.getElementById("status").textContent="Could not load entries: "+err.message;document.getElementById("count").textContent="0";});
+}).catch(function(err){var s=document.getElementById("status");if(s)s.textContent="Could not load questions: "+err.message;});
 </script>
 </body>
 </html>
