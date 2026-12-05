@@ -53,24 +53,27 @@ function loadState(){try{var s=JSON.parse(localStorage.getItem(STATE_KEY)||"null
 var state=loadState();
 function answerLetters(answer){var m=(answer||"").match(/Answer:\s*([A-E](?:\s*,\s*[A-E])*)/);if(!m)return[];return m[1].split(",").map(function(x){return x.trim();});}
 function parseQuestions(text){
-var questions=[];var blocks=text.split(/^## /m).slice(1);
-blocks.forEach(function(b){
-var lines=b.split(/\r?\n/);var num=parseInt(lines[0].trim(),10);
-if(isNaN(num))return;
-var stem="",choices=[],answer="",point="";
-var cur="stem";
-for(var i=1;i<lines.length;i++){
-var line=lines[i];
-if(/^[A-E]\.\s/.test(line)){cur="choices";choices.push(line.trim());continue;}
-if(line.indexOf("Answer:")===0){cur="answer";answer=line.trim();continue;}
-if(line.indexOf("Point:")===0){cur="point";point=line.trim();continue;}
-if(line.trim()==="")continue;
-if(cur==="stem")stem+=(stem?" ":"")+line.trim();
-else if(cur==="point")point+=" "+line.trim();
-}
-if(num&&stem&&choices.length)questions.push({num:num,stem:stem,choices:choices,answer:answer,point:point});
+var questions=[];
+var blocks=text.split(/\r?\n\s*\r?\n/);
+blocks.forEach(function(block){
+var lines=block.split(/\r?\n/).map(function(l){return l.trim();}).filter(function(l){return l.length>0;});
+if(!lines.length)return;
+var m=lines[0].match(/^Q(\d+)\.\s+(.*)$/);
+if(!m)return;
+var q={num:m[1],stem:m[2],choices:[],answer:"",point:""};
+var current="stem";
+lines.slice(1).forEach(function(line){
+var cm=line.match(/^([A-E])\.\s+(.*)$/);
+if(cm){q.choices.push(cm[1]+". "+cm[2]);current="choice";}
+else if(line.indexOf("Answer:")===0){q.answer=line;current="answer";}
+else if(line.indexOf("Point:")===0){q.point=line;current="point";}
+else if(current==="choice"&&q.choices.length){q.choices[q.choices.length-1]+=" "+line;}
+else if(current==="point"){q.point+=" "+line;}
+else if(current==="answer"){q.answer+=" "+line;}
+else{q.stem+=" "+line;}
 });
-questions.sort(function(a,b){return a.num-b.num;});
+questions.push(q);
+});
 return questions;
 }
 fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
