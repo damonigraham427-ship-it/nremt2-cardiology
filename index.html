@@ -29,7 +29,7 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 .choice.missed{outline:3px solid #1e7e34;outline-offset:1px}
 .check-btn{font:inherit;font-weight:700;color:#fff;background:#0b5cad;border:1px solid #0b5cad;border-radius:6px;padding:8px 14px;margin-top:8px;cursor:pointer}
 .check-btn:disabled{background:#9db8d2;border-color:#9db8d2;cursor:default}
-.point{font-weight:600}
+.point{font-weight:600}.sync-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:960px;margin:0 auto .5rem;padding:.5rem .75rem;border:1px solid #ddd;border-radius:8px;background:#f9fafb;font-size:.9rem}.sync-bar button{cursor:pointer;padding:.35rem .75rem;border:1px solid #222;border-radius:6px;background:#222;color:#fff}
 </style>
 </head>
 <body>
@@ -44,11 +44,11 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 <p id="progress">Answered: 0 of 153</p>
 </header>
 <main id="entries"><p id="status">Loading questions from questions.md...</p></main>
-<script>
-var STATE_KEY="nremt2-state-v1";
+<script src="sync.js?v=1"></script><script>
+var STATE_KEY="nremt2-state-v2-cardiology";
 function loadState(){try{var s=JSON.parse(localStorage.getItem(STATE_KEY)||"null");if(s&&typeof s==="object"){if(!s.questions||typeof s.questions!=="object")s.questions={};if(typeof s.scrollY!=="number")s.scrollY=0;return s;}}catch(e){}return{questions:{},scrollY:0};}
-var state=loadState();
-function saveState(){try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}catch(e){}}
+var state=loadState();window.addEventListener("storage",function(e){if(e.key!==STATE_KEY)return;try{var p=JSON.parse(e.newValue||"null");if(!p||typeof p!=="object")return;var qs=p.questions||{};Object.keys(qs).forEach(function(k){state.questions[k]=betterQuestion(state.questions[k],qs[k]);});if(!scrollTouched&&typeof p.scrollY==="number")state.scrollY=p.scrollY;updateProgress(153);}catch(err){}});
+var scrollTouched=false;if("scrollRestoration" in history)history.scrollRestoration="manual";function readStored(){try{var r=localStorage.getItem(STATE_KEY);if(!r)return null;var p=JSON.parse(r);if(p&&typeof p==="object")return p;}catch(e){}return null;}function betterQuestion(mine,theirs){if(!theirs)return mine;if(!mine)return theirs;if(theirs.judged&&!mine.judged)return theirs;return mine;}function saveState(){try{var stored=readStored();var storedQuestions=(stored&&stored.questions&&typeof stored.questions==="object")?stored.questions:{};var merged={questions:{},scrollY:state.scrollY};var allKeys={};Object.keys(storedQuestions).forEach(function(k){allKeys[k]=true;});Object.keys(state.questions).forEach(function(k){allKeys[k]=true;});Object.keys(allKeys).forEach(function(k){var m=betterQuestion(state.questions[k],storedQuestions[k]);if(m)merged.questions[k]=m;});if(stored&&!scrollTouched&&typeof stored.scrollY==="number")merged.scrollY=stored.scrollY;Object.keys(merged.questions).forEach(function(k){state.questions[k]=merged.questions[k];});state.scrollY=merged.scrollY;localStorage.setItem(STATE_KEY,JSON.stringify(merged));}catch(e){}}
 function getQState(num){if(!state.questions[num])state.questions[num]={picked:[],judged:false,correct:false};return state.questions[num];}
 function answerLetters(answer){var m=(answer||"").match(/Answer:\s*([A-E](?:\s*,\s*[A-E])*)/);if(!m)return[];return m[1].split(",").map(function(x){return x.trim();});}
 function updateProgress(total){var answered=0;Object.keys(state.questions).forEach(function(k){if(state.questions[k].judged)answered++;});var el=document.getElementById("progress");if(el)el.textContent="Answered: "+answered+" of "+total;}
@@ -77,8 +77,8 @@ questions.push(q);
 return questions;
 }
 var scrollTimer=null;
-window.addEventListener("scroll",function(){if(scrollTimer)return;scrollTimer=setTimeout(function(){scrollTimer=null;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();},150);},{passive:true});
-window.addEventListener("pagehide",function(){state.scrollY=window.scrollY||window.pageYOffset||0;saveState();});
+window.addEventListener("scroll",function(){scrollTouched=true;if(scrollTimer)return;scrollTimer=setTimeout(function(){scrollTimer=null;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();},150);},{passive:true});
+window.addEventListener("pagehide",function(){scrollTouched=true;state.scrollY=window.scrollY||window.pageYOffset||0;saveState();});
 fetch("questions.md").then(function(r){if(!r.ok)throw new Error("Could not load questions.md ("+r.status+")");return r.text();}).then(function(text){
 var questions=parseQuestions(text);
 document.getElementById("count").textContent=questions.length;
