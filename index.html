@@ -343,6 +343,8 @@ document.getElementById("reset-test").addEventListener("click",function(){docume
 document.getElementById("reset-cancel").addEventListener("click",function(){document.getElementById("reset-dialog").hidden=true;});
 document.getElementById("reset-confirm").addEventListener("click",function(){localStorage.removeItem(STATE_KEY);state={questions:{},scrollY:0};document.getElementById("reset-dialog").hidden=true;renderQuestions();window.scrollTo(0,0);});
 window.addEventListener("beforeunload",function(){try{var fresh=loadState();fresh.scrollY=window.scrollY;localStorage.setItem(STATE_KEY,JSON.stringify(fresh));}catch(e){}});
+window.addEventListener("storage",function(e){if(e.key!==STATE_KEY)return;state=loadState();if(questions.length)renderQuestions();});
+window.addEventListener("pageshow",function(e){if(e.persisted){state=loadState();if(questions.length)renderQuestions();}});
 function loadQuestions(){fetch("questions.md").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(function(text){questions=parseQuestions(text).filter(function(q){return q;});renderQuestions();if(state.scrollY)window.scrollTo(0,state.scrollY);}).catch(function(err){var s=document.getElementById("status");if(s)s.textContent="Could not load questions.md ("+err.message+").";});}
 loadQuestions();
 </script>
