@@ -265,7 +265,7 @@ else{state.questions[q.num]={picked:picked.slice(),judged:true,correct:false};wr
 });
 return article;
 }
-window.addEventListener("beforeunload",function(){state.scrollY=window.scrollY;writeState();});
+window.addEventListener("beforeunload",function(){try{var fresh=loadState();fresh.scrollY=window.scrollY;localStorage.setItem(STATE_KEY,JSON.stringify(fresh));}catch(e){}});
 function loadQuestions(){fetch("questions.md").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(function(text){questions=parseQuestions(text).filter(function(q){return q;});var main=document.getElementById("entries");main.innerHTML="";var missed=questions.filter(function(q){var e=state.questions[q.num];return e&&e.judged&&!e.correct;});if(!missed.length){showEmpty();return;}missed.forEach(function(q){if(q.format)main.appendChild(renderFormatMissed(q));else main.appendChild(renderQuestion(q));});if(state.scrollY)window.scrollTo(0,state.scrollY);}).catch(function(err){var s=document.getElementById("status");if(s)s.textContent="Could not load questions.md ("+err.message+").";});}
 loadQuestions();
 </script>
