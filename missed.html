@@ -236,7 +236,7 @@ var note=document.createElement("p");note.className="retry-note";note.textConten
 if(feedback){var fb=document.createElement("p");fb.textContent=feedback;article.appendChild(fb);}
 var list=document.createElement("ul");
 var picked=[];
-var noteP=document.createElement("p");
+var noteP=note;
 q.choices.forEach(function(c){
 var li=document.createElement("li");
 var btn=document.createElement("button");
