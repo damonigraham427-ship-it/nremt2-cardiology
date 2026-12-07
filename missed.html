@@ -48,6 +48,8 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 .sync-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:960px;margin:0 auto .5rem;padding:.5rem .75rem;border:1px solid #ddd;border-radius:8px;background:#f8fafc;font-size:.9rem}
 .sync-bar button{font:inherit;cursor:pointer}
 .retry-note{font-weight:700;color:#7f1d1d}
+  .comment-box{margin-top:12px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;background:#f9fafb}.comment-box.comment-label{font-weight:700;display:block;margin-bottom:6px}.comment-box textarea{width:100%;box-sizing:border-box;min-height:64px;padding:8px;font:inherit;border:1px solid #bbb;border-radius:6px;background:#fff;resize:vertical}.comment-box.comment-save-btn{margin-top:8px;padding:6px 12px;cursor:pointer;font:inherit;border:1px solid #222;border-radius:6px;background:#222;color:#fff}.comment-box.comment-saved{margin:8px 0 0;white-space:pre-wrap}
+  .judge-note{font-weight:700;margin-top:10px}.judge-note.correct{color:#14532d}.judge-note.wrong{color:#7f1d1d}.fmt-chip.correct{background:#d9f2dd;border-color:#1e7e34;color:#14532d}.fmt-chip.wrong{background:#fbd5d5;border-color:#b91c1c;color:#7f1d1d}
 </style>
 </head>
 <body>
@@ -65,6 +67,8 @@ details summary{cursor:pointer;color:#0b5cad;font-weight:700}
 <script src="sync.js?v=1"></script>
 <script>
 var STATE_KEY="nremt2-state-v2-cardiology";
+  var COMMENT_KEY='nremt2-comments-cardiology';var COMMENT_PAGE='missed';function readComments(){try{var p=JSON.parse(localStorage.getItem(COMMENT_KEY)||'{}');return (p&&typeof p==='object')?p:{};}catch(e){return {};}}function getComment(num){return readComments()[COMMENT_PAGE+':'+num]||null;}function saveComment(num,text){var all=readComments();var k=COMMENT_PAGE+':'+num;if(!text.trim()){delete all[k];}else{all[k]={text:text,ts:Date.now()};}try{localStorage.setItem(COMMENT_KEY,JSON.stringify(all));}catch(e){}}function beaconComment(num,text,card){try{var stem='';if(card){var s=card.querySelector('.stem');if(s){stem=s.textContent.replace(/^Q\d+\.\s+/,'');}}var body=new URLSearchParams();body.set('entry.219176494','Cardiology');body.set('entry.1287257947',COMMENT_PAGE);body.set('entry.1912735562',String(num));body.set('entry.2063218730',stem);body.set('entry.1152892490',text);body.set('entry.1649403813',text.trim()?'save':'delete');fetch('https://docs.google.com/forms/d/e/1FAIpQLScYrlXlf78Ba9O72MuGe3WTfD0zzgCr5krczguU8C_8BpbS9g/formResponse',{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});}catch(e){}}
+  function buildCommentBox(num){var box=document.createElement('div');box.className='comment-box';var lab=document.createElement('label');lab.className='comment-label';lab.textContent='Comment';var ta=document.createElement('textarea');ta.rows=3;ta.placeholder='Add a comment about this question...';ta.setAttribute('aria-label','Comment on Q'+num);var saved=document.createElement('p');saved.className='comment-saved';saved.hidden=true;var btn=document.createElement('button');btn.type='button';btn.className='comment-save-btn';btn.textContent='Save comment';function refresh(){var c=getComment(num);if(c&&c.text){ta.value=c.text;saved.textContent='Saved comment: '+c.text;saved.hidden=false;}else{saved.hidden=true;saved.textContent='';}}btn.addEventListener('click',function(){saveComment(num,ta.value);beaconComment(num,ta.value,box.parentNode);refresh();});box.appendChild(lab);box.appendChild(ta);box.appendChild(btn);box.appendChild(saved);refresh();return box;}
 function loadState(){try{var s=JSON.parse(localStorage.getItem(STATE_KEY)||"null");if(s&&typeof s==="object"){if(!s.questions)s.questions={};return s;}}catch(e){}return{questions:{},scrollY:0};}
 var state=loadState();
 function writeState(){try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}catch(e){}}
@@ -220,11 +224,7 @@ var article=document.createElement("article");
 article.className="entry";article.dataset.qnum=q.num;
 var note=document.createElement("p");note.className="retry-note";note.textContent="You answered this incorrectly. Try again.";article.appendChild(note);
 if(feedback){var fb=document.createElement("p");fb.textContent=feedback;article.appendChild(fb);}
-buildFormat(q,article,{onJudge:function(correct,picked){
-if(correct){state.questions[q.num]={picked:picked.slice(),judged:true,correct:true};writeState();article.remove();showEmpty();}
-else{state.questions[q.num]={picked:picked.slice(),judged:true,correct:false};writeState();var fresh=renderFormatMissed(q,"Not yet — try again."+(q.point?" Point: "+q.point:""));article.replaceWith(fresh);}
-}});
-return article;
+buildFormat(q,article,{onJudge:function(correct,picked){state.questions[q.num]={picked:picked.slice(),judged:true,correct:correct};writeState();var fb=document.createElement("p");fb.className="judge-note "+(correct?"correct":"wrong");fb.textContent=(correct?"Correct!":"Not yet — try again.")+(q.point?" Point: "+q.point:"");article.appendChild(fb);article.querySelectorAll(".fmt-pick,.fmt-chip,.check-btn").forEach(function(b){b.disabled=true;});article.querySelectorAll(".fmt-row").forEach(function(row,i){if(q.rows&&q.rows[i])row.classList.add(picked[i]===q.rows[i].answer?"correct":"wrong");});article.querySelectorAll(".fmt-list .fmt-chip").forEach(function(chip,i){if(q.answerOrder&&q.answerOrder[i])chip.classList.add(picked[i]===q.answerOrder[i]?"correct":"wrong");});article.querySelectorAll(".fmt-target .fmt-chip").forEach(function(chip){var t=chip.textContent.replace(" (click to return)","");q.items.forEach(function(it,i){if(it.text===t)chip.classList.add(picked[i]===it.answer?"correct":"wrong");});});}});article.appendChild(buildCommentBox(q.num));return article;
 }
 function renderQuestion(q,feedback){
 var article=document.createElement("article");
@@ -255,15 +255,7 @@ article.appendChild(list);
 var checkBtn=document.createElement("button");
 checkBtn.type="button";checkBtn.className="check-btn";checkBtn.textContent="Check answer";checkBtn.disabled=true;
 article.appendChild(checkBtn);
-article.appendChild(noteP);
-checkBtn.addEventListener("click",function(){
-if(!picked.length)return;
-var correctLetters=answerLetters(q.answer);
-var correct=picked.length===correctLetters.length&&correctLetters.every(function(l){return picked.indexOf(l)!==-1;});
-if(correct){state.questions[q.num]={picked:picked.slice(),judged:true,correct:true};writeState();article.remove();showEmpty();}
-else{state.questions[q.num]={picked:picked.slice(),judged:true,correct:false};writeState();var fresh=renderQuestion(q,"Not yet — try again."+(q.point?" Point: "+q.point:""));article.replaceWith(fresh);}
-});
-return article;
+checkBtn.addEventListener("click",function(){if(!picked.length)return;var correctLetters=answerLetters(q.answer);var correct=picked.length===correctLetters.length&&correctLetters.every(function(l){return picked.indexOf(l)!==-1;});state.questions[q.num]={picked:picked.slice(),judged:true,correct:correct};writeState();var btns=list.querySelectorAll("button");q.choices.forEach(function(cc,idx){var b=btns[idx];b.classList.remove("selected");if(correctLetters.indexOf(cc.letter)!==-1)b.classList.add("correct");else if(picked.indexOf(cc.letter)!==-1)b.classList.add("wrong");b.disabled=true;});checkBtn.disabled=true;noteP.className="judge-note "+(correct?"correct":"wrong");noteP.textContent=(correct?"Correct!":"Not yet — try again.")+(q.point?" Point: "+q.point:"");});article.appendChild(buildCommentBox(q.num));return article;
 }
 window.addEventListener("beforeunload",function(){try{var fresh=loadState();fresh.scrollY=window.scrollY;localStorage.setItem(STATE_KEY,JSON.stringify(fresh));}catch(e){}});
 function loadQuestions(){fetch("questions.md").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text();}).then(function(text){questions=parseQuestions(text).filter(function(q){return q;});var main=document.getElementById("entries");main.innerHTML="";var missed=questions.filter(function(q){var e=state.questions[q.num];return e&&e.judged&&!e.correct;});if(!missed.length){showEmpty();return;}missed.forEach(function(q){if(q.format)main.appendChild(renderFormatMissed(q));else main.appendChild(renderQuestion(q));});if(state.scrollY)window.scrollTo(0,state.scrollY);}).catch(function(err){var s=document.getElementById("status");if(s)s.textContent="Could not load questions.md ("+err.message+").";});}
